@@ -35,6 +35,7 @@ jobs:
   lint:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
@@ -55,6 +56,18 @@ jobs:
         with:
           go-version-file: ${{ inputs.working-directory }}/go.mod
           cache-dependency-path: ${{ inputs.working-directory }}/go.sum
+
+      # The toolchain directive pins the exact Go release: fail rather than
+      # check with another one.
+      - name: Go version
+        run: |
+          want="$(sed -n 's/^toolchain //p' go.mod)"
+          got="$(go env GOVERSION)"
+          echo "Go: $got"
+          if [ -n "$want" ] && [ "$got" != "$want" ]; then
+            echo "::error::Go $got runs, go.mod pins $want"
+            exit 1
+          fi
 
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
@@ -82,6 +95,7 @@ jobs:
   test:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
@@ -95,11 +109,41 @@ jobs:
           go-version-file: ${{ inputs.working-directory }}/go.mod
           cache-dependency-path: ${{ inputs.working-directory }}/go.sum
 
-      - run: go test -race ./...
+      # The toolchain directive pins the exact Go release: fail rather than
+      # check with another one.
+      - name: Go version
+        run: |
+          want="$(sed -n 's/^toolchain //p' go.mod)"
+          got="$(go env GOVERSION)"
+          echo "Go: $got"
+          if [ -n "$want" ] && [ "$got" != "$want" ]; then
+            echo "::error::Go $got runs, go.mod pins $want"
+            exit 1
+          fi
+
+      # The output of go test, and the tests it skipped in the summary of the
+      # job: a test that skips is easy to miss in a green check.
+      - name: go test
+        shell: bash
+        run: |
+          json="$RUNNER_TEMP/go-test.json"
+          set +e
+          go test -race -json ./... | tee "$json" | jq -j '
+            select(.Action == "output" or .Action == "build-output")
+            | .Output
+            | select(test("^(=== (RUN|PAUSE|CONT|NAME)|\\s*--- PASS)") | not)'
+          status=$?
+          set -e
+          skipped="$(jq -r 'select(.Action == "skip" and .Test != null) | "- `\(.Package)`: `\(.Test)`"' "$json")"
+          if [ -n "$skipped" ]; then
+            printf '### Skipped tests\n\n%s\n' "$skipped" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
 
   build:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
@@ -112,6 +156,18 @@ jobs:
         with:
           go-version-file: ${{ inputs.working-directory }}/go.mod
           cache-dependency-path: ${{ inputs.working-directory }}/go.sum
+
+      # The toolchain directive pins the exact Go release: fail rather than
+      # check with another one.
+      - name: Go version
+        run: |
+          want="$(sed -n 's/^toolchain //p' go.mod)"
+          got="$(go env GOVERSION)"
+          echo "Go: $got"
+          if [ -n "$want" ] && [ "$got" != "$want" ]; then
+            echo "::error::Go $got runs, go.mod pins $want"
+            exit 1
+          fi
 
       - run: go build ./...
 
@@ -119,6 +175,7 @@ jobs:
   # published, without any change of code. Callers also run it daily on main.
   vulnerabilities:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: ${{ inputs.working-directory }}
@@ -131,5 +188,17 @@ jobs:
         with:
           go-version-file: ${{ inputs.working-directory }}/go.mod
           cache-dependency-path: ${{ inputs.working-directory }}/go.sum
+
+      # The toolchain directive pins the exact Go release: fail rather than
+      # check with another one.
+      - name: Go version
+        run: |
+          want="$(sed -n 's/^toolchain //p' go.mod)"
+          got="$(go env GOVERSION)"
+          echo "Go: $got"
+          if [ -n "$want" ] && [ "$got" != "$want" ]; then
+            echo "::error::Go $got runs, go.mod pins $want"
+            exit 1
+          fi
 
       - run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...

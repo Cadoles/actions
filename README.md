@@ -61,11 +61,13 @@ read.
 | Job | Runs | Required |
 |---|---|---|
 | `lint` | `go mod tidy -diff`, `go mod verify`, golangci-lint with `configs/go/.golangci.yml` (formatting, linters, gosec) | yes |
-| `test` | `go test -race ./...` | yes |
+| `test` | `go test -race ./...`, skipped tests listed in the job summary | yes |
 | `build` | `go build ./...` | yes |
 | `vulnerabilities` | `govulncheck ./...` | no |
 
 Go comes from the `toolchain` directive of `go.mod`, or its `go` directive.
+Each job checks that the Go it runs is the one the `toolchain` directive
+names, and stops after 15 minutes, 30 for `test`.
 
 The `lint`, `test` and `build` targets of the project's `Makefile` run the
 same commands, to reproduce a failure locally; `template-go` provides them.
