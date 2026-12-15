@@ -7,14 +7,15 @@ once for every project.
 
 ![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
-> [!WARNING]
-> Experimental. The workflows and their inputs may still change.
+Each workflow has its own versions, tagged after it: `ci-go/v1.2.0`. Its
+major tag, `ci-go/v1`, follows the latest release without breaking changes
+([CI-003](https://cadoles.github.io/standards/rules/ci/#ci-003)).
 
 ## Workflows
 
-| Workflow | Profile | Jobs |
-|---|---|---|
-| [`ci-go.yml`](.github/workflows/ci-go.yml) | Go | `lint`, `test`, `build`, `vulnerabilities` |
+| Workflow | Profile | Reference | Jobs |
+|---|---|---|---|
+| [`ci-go.yml`](.github/workflows/ci-go.yml) | Go | `ci-go.yml@ci-go/v1` | `lint`, `test`, `build`, `vulnerabilities` |
 
 ## Getting started
 
@@ -36,7 +37,7 @@ permissions:
 
 jobs:
   ci:
-    uses: Cadoles/actions/.github/workflows/ci-go.yml@v1
+    uses: Cadoles/actions/.github/workflows/ci-go.yml@ci-go/v1
 ```
 
 The checks are then named `ci / lint`, `ci / test` and `ci / build` in
@@ -80,6 +81,9 @@ project calls it. To lint locally, install Python, Go and Node.js, then run:
 pip install -r requirements.txt
 make lint
 ```
+
+A change to the inputs or job names of a workflow is a breaking change: it
+needs a new major version of that workflow.
 
 Third-party actions are pinned to a full commit SHA, with the version in a
 comment

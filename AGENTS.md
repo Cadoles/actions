@@ -42,6 +42,7 @@ Dependencies: `pip install -r requirements.txt`, Go, and Node.js for `npx`.
 ## Do not
 
 - Break the inputs or job names of a released major version: callers
-  reference workflows by major tag (CI-003).
+  reference each workflow by its own major tag, such as `ci-go/v1`
+  (CI-003).
 - Edit `.yamllint.yaml`, `.markdownlint.yaml` or
   `testdata/go/.golangci.yml` here: change them in `Cadoles/standards`.
