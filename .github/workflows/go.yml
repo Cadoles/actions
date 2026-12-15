@@ -3,7 +3,7 @@
 # `ci / build`. The workflow runs the checks itself, with the shared
 # configurations of Cadoles/standards: projects add their own checks in jobs
 # of their own, never remove one of these.
-name: ci-go
+name: go
 
 on:
   workflow_call:

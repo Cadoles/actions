@@ -9,8 +9,10 @@ them. The rules behind them are the Cadoles engineering standards
 
 ## Layout
 
-- `.github/workflows/ci-<language>.yml`: baseline CI of a language profile
-  (CI-002), called with `workflow_call`.
+- `.github/workflows/<subject>.yml`: one shared workflow per subject,
+  called with `workflow_call`: `go.yml` is the baseline CI of the Go
+  profile (CI-002); a language profile gets `<language>.yml`, container
+  images `docker.yml`.
 - `.github/workflows/ci.yml`: CI of this repository; runs each shared
   workflow against `testdata/`.
 - `testdata/<language>/`: minimal project of each language.
@@ -44,7 +46,7 @@ Dependencies: `pip install -r requirements.txt`, Go, and Node.js for `npx`.
 ## Do not
 
 - Break the inputs or job names of a released major version: callers
-  reference each workflow by its own major tag, such as `ci-go/v1`
+  reference each workflow by its own major tag, such as `go/v1`
   (CI-003).
 - Edit `.yamllint.yaml` or `.markdownlint.yaml` here: change them in
   `Cadoles/standards`.

@@ -8,7 +8,7 @@ func TestGreeting(t *testing.T) {
 	}
 }
 
-// Shows in the summary of the test job of ci-go.
+// Shows in the summary of the test job of the go workflow.
 func TestSkipped(t *testing.T) {
 	t.Skip("skipped on purpose")
 }

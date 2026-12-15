@@ -7,15 +7,15 @@ once for every project.
 
 ![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
-Each workflow has its own versions, tagged after it: `ci-go/v1.2.0`. Its
-major tag, `ci-go/v1`, follows the latest release without breaking changes
+Each workflow has its own versions, tagged after it: `go/v1.2.0`. Its
+major tag, `go/v1`, follows the latest release without breaking changes
 ([CI-003](https://cadoles.github.io/standards/rules/ci/#ci-003)).
 
 ## Workflows
 
 | Workflow | Profile | Reference | Jobs |
 |---|---|---|---|
-| [`ci-go.yml`](.github/workflows/ci-go.yml) | Go | `ci-go.yml@ci-go/v2` | `lint`, `test`, `build`, `vulnerabilities` |
+| [`go.yml`](.github/workflows/go.yml) | Go | `go.yml@go/v1` | `lint`, `test`, `build`, `vulnerabilities` |
 
 ## Getting started
 
@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   ci:
-    uses: Cadoles/actions/.github/workflows/ci-go.yml@ci-go/v2
+    uses: Cadoles/actions/.github/workflows/go.yml@go/v1
 ```
 
 The checks are then named `ci / lint`, `ci / test` and `ci / build` in
@@ -74,7 +74,7 @@ same commands, to reproduce a failure locally; `template-go` provides them.
 Checks specific to the project, such as integration tests or an image
 build, go in jobs of the project, next to the `ci` job.
 
-### Inputs of `ci-go.yml`
+### Inputs of `go.yml`
 
 They add context to the checks, never remove one.
 
