@@ -7,3 +7,8 @@ func TestGreeting(t *testing.T) {
 		t.Errorf("greeting() = %q, want %q", got, want)
 	}
 }
+
+// Shows in the summary of the test job of the go workflow.
+func TestSkipped(t *testing.T) {
+	t.Skip("skipped on purpose")
+}

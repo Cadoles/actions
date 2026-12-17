@@ -9,12 +9,13 @@ them. The rules behind them are the Cadoles engineering standards
 
 ## Layout
 
-- `.github/workflows/ci-<language>.yml`: baseline CI of a language profile
-  (CI-002), called with `workflow_call`.
+- `.github/workflows/<subject>.yml`: one shared workflow per subject,
+  called with `workflow_call`: `go.yml` is the baseline CI of the Go
+  profile (CI-002); a language profile gets `<language>.yml`, container
+  images `docker.yml`.
 - `.github/workflows/ci.yml`: CI of this repository; runs each shared
   workflow against `testdata/`.
-- `testdata/<language>/`: minimal project of each language, with the
-  standard Makefile targets.
+- `testdata/<language>/`: minimal project of each language.
 - `.yamllint.yaml`, `.markdownlint.yaml`: copies of the shared
   configurations of `Cadoles/standards` (`configs/`).
 
@@ -29,8 +30,11 @@ Dependencies: `pip install -r requirements.txt`, Go, and Node.js for `npx`.
 
 - Job names of the baseline CI are `lint`, `test` and `build`: required
   checks depend on them (CI-002). Never rename them.
-- Jobs call the standard targets of the project (`make lint`, `make test`,
-  `make build`) rather than inlining build logic (CI-006).
+- Jobs run the baseline checks themselves, with the shared configurations
+  of `Cadoles/standards` at the commit named by `STANDARDS_REF`; they never
+  read a Makefile or a linter configuration of the project (CI-006).
+- Inputs add context to the checks (build tags, `GOEXPERIMENT`), never
+  remove one. Tool versions are not inputs.
 - Checks whose result changes without a change of code, such as
   vulnerability scans, are separate jobs and never required (SEC-008).
 - Third-party actions are pinned to a full commit SHA with the version in
@@ -42,7 +46,7 @@ Dependencies: `pip install -r requirements.txt`, Go, and Node.js for `npx`.
 ## Do not
 
 - Break the inputs or job names of a released major version: callers
-  reference each workflow by its own major tag, such as `ci-go/v1`
+  reference each workflow by its own major tag, such as `go/v1`
   (CI-003).
-- Edit `.yamllint.yaml`, `.markdownlint.yaml` or
-  `testdata/go/.golangci.yml` here: change them in `Cadoles/standards`.
+- Edit `.yamllint.yaml` or `.markdownlint.yaml` here: change them in
+  `Cadoles/standards`.

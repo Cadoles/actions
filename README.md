@@ -7,15 +7,15 @@ once for every project.
 
 ![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)
 
-Each workflow has its own versions, tagged after it: `ci-go/v1.2.0`. Its
-major tag, `ci-go/v1`, follows the latest release without breaking changes
+Each workflow has its own versions, tagged after it: `go/v1.2.0`. Its
+major tag, `go/v1`, follows the latest release without breaking changes
 ([CI-003](https://cadoles.github.io/standards/rules/ci/#ci-003)).
 
 ## Workflows
 
 | Workflow | Profile | Reference | Jobs |
 |---|---|---|---|
-| [`ci-go.yml`](.github/workflows/ci-go.yml) | Go | `ci-go.yml@ci-go/v1` | `lint`, `test`, `build`, `vulnerabilities` |
+| [`go.yml`](.github/workflows/go.yml) | Go | `go.yml@go/v1` | `lint`, `test`, `build`, `vulnerabilities` |
 
 ## Getting started
 
@@ -37,7 +37,7 @@ permissions:
 
 jobs:
   ci:
-    uses: Cadoles/actions/.github/workflows/ci-go.yml@ci-go/v1
+    uses: Cadoles/actions/.github/workflows/go.yml@go/v1
 ```
 
 The checks are then named `ci / lint`, `ci / test` and `ci / build` in
@@ -49,27 +49,40 @@ result changes when a vulnerability is published, without any change of
 code. The daily schedule runs it alone on `main`
 ([SEC-008](https://cadoles.github.io/standards/rules/security/#sec-008)).
 
-### What the project provides
+### What the workflow checks
 
-The jobs call the standard targets of the project
-([DEV-002](https://cadoles.github.io/standards/rules/development/#dev-002)),
-so CI gives the same result as a local run
-([CI-006](https://cadoles.github.io/standards/rules/ci/#ci-006)):
+The workflow runs the baseline checks itself, with the shared configurations
+of [Cadoles/standards](https://github.com/Cadoles/standards), at the version
+of the workflow
+([CI-006](https://cadoles.github.io/standards/rules/ci/#ci-006)). A project
+cannot weaken them: a `Makefile` or a `.golangci.yml` of the project is not
+read.
 
-| Job | Runs | Installed by the workflow |
+| Job | Runs | Required |
 |---|---|---|
-| `lint` | `make lint` | Go from `go.mod`, golangci-lint |
-| `test` | `make test` | Go from `go.mod` |
-| `build` | `make build` | Go from `go.mod` |
-| `vulnerabilities` | `govulncheck ./...` | Go from `go.mod`, govulncheck |
+| `lint` | `go mod tidy -diff`, `go mod verify`, golangci-lint with `configs/go/.golangci.yml` (formatting, linters, gosec) | yes |
+| `test` | `go test -race ./...`, skipped tests listed in the job summary | yes |
+| `build` | `go build ./...` | yes |
+| `vulnerabilities` | `govulncheck ./...` | no |
 
-### Inputs of `ci-go.yml`
+Go comes from the `toolchain` directive of `go.mod`, or its `go` directive.
+Each job checks that the Go it runs is the one the `toolchain` directive
+names, and stops after 15 minutes, 30 for `test`.
+
+The `lint`, `test` and `build` targets of the project's `Makefile` run the
+same commands, to reproduce a failure locally; `template-go` provides them.
+Checks specific to the project, such as integration tests or an image
+build, go in jobs of the project, next to the `ci` job.
+
+### Inputs of `go.yml`
+
+They add context to the checks, never remove one.
 
 | Input | Default | Description |
 |---|---|---|
 | `working-directory` | `.` | Directory of the Go module. |
-| `golangci-lint-version` | `v2.16.0` | Version of golangci-lint. |
-| `govulncheck-version` | `v1.11.0` | Version of `golang.org/x/vuln`. |
+| `lint-build-tags` | | Comma-separated build tags also linted, such as `integration`. |
+| `goexperiment` | | Value of `GOEXPERIMENT` for every job, such as `simd`. |
 
 ## Contributing
 

@@ -39,6 +39,7 @@ jobs:
   # project calls them.
   ci:
     # actionlint does not support the $/ syntax yet.
-    uses: ./.github/workflows/ci-go.yml # zizmor: ignore[self-repository]
+    uses: ./.github/workflows/go.yml # zizmor: ignore[self-repository]
     with:
       working-directory: testdata/go
+      lint-build-tags: integration

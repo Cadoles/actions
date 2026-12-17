@@ -1,4 +1,4 @@
-// Command hello is the module the ci-go workflow runs against in its own CI.
+// Command hello is the module the go workflow runs against in its own CI.
 package main
 
 import "fmt"

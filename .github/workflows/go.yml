@@ -1,0 +1,204 @@
+# Baseline CI of the Go profile (CI-002, CI-006). Call it from a job named
+# `ci`: the required checks are then `ci / lint`, `ci / test` and
+# `ci / build`. The workflow runs the checks itself, with the shared
+# configurations of Cadoles/standards: projects add their own checks in jobs
+# of their own, never remove one of these.
+name: go
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: Directory of the Go module.
+        type: string
+        default: .
+      lint-build-tags:
+        description: Comma-separated build tags also linted, such as `integration`.
+        type: string
+        default: ""
+      goexperiment:
+        description: Value of GOEXPERIMENT for every job, such as `simd`.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  GOEXPERIMENT: ${{ inputs.goexperiment }}
+  # Shared configurations at the version of this workflow (DEV-004).
+  STANDARDS_REF: 0faf612a900a9ccc848c8878e0e4ff57b389a4b2
+  GOLANGCI_LINT_VERSION: v2.16.0
+  GOVULNCHECK_VERSION: v1.11.0
+
+jobs:
+  lint:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Cadoles/standards
+          ref: ${{ env.STANDARDS_REF }}
+          path: .cadoles-standards
+          sparse-checkout: configs
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ${{ inputs.working-directory }}/go.mod
+          cache-dependency-path: ${{ inputs.working-directory }}/go.sum
+
+      # The toolchain directive pins the exact Go release: fail rather than
+      # check with another one.
+      - name: Go version
+        run: |
+          want="$(sed -n 's/^toolchain //p' go.mod)"
+          got="$(go env GOVERSION)"
+          echo "Go: $got"
+          if [ -n "$want" ] && [ "$got" != "$want" ]; then
+            echo "::error::Go $got runs, go.mod pins $want"
+            exit 1
+          fi
+
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: ${{ env.GOLANGCI_LINT_VERSION }}
+          install-only: true
+
+      - name: go.mod and go.sum are tidy
+        run: go mod tidy -diff
+
+      - name: Modules match go.sum
+        run: go mod verify
+
+      # Formatting (DEV-003), linters (DEV-004) and gosec (SEC-007), with the
+      # shared configuration: a .golangci.yml of the project is not read.
+      - name: golangci-lint
+        env:
+          LINT_BUILD_TAGS: ${{ inputs.lint-build-tags }}
+        run: |
+          config="$GITHUB_WORKSPACE/.cadoles-standards/configs/go/.golangci.yml"
+          golangci-lint run --config "$config" ./...
+          if [ -n "$LINT_BUILD_TAGS" ]; then
+            golangci-lint run --config "$config" --build-tags "$LINT_BUILD_TAGS" ./...
+          fi
+
+  test:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ${{ inputs.working-directory }}/go.mod
+          cache-dependency-path: ${{ inputs.working-directory }}/go.sum
+
+      # The toolchain directive pins the exact Go release: fail rather than
+      # check with another one.
+      - name: Go version
+        run: |
+          want="$(sed -n 's/^toolchain //p' go.mod)"
+          got="$(go env GOVERSION)"
+          echo "Go: $got"
+          if [ -n "$want" ] && [ "$got" != "$want" ]; then
+            echo "::error::Go $got runs, go.mod pins $want"
+            exit 1
+          fi
+
+      # The output of go test, and the tests it skipped in the summary of the
+      # job: a test that skips is easy to miss in a green check.
+      - name: go test
+        shell: bash
+        run: |
+          json="$RUNNER_TEMP/go-test.json"
+          set +e
+          go test -race -json ./... | tee "$json" | jq -j '
+            select(.Action == "output" or .Action == "build-output")
+            | .Output
+            | select(test("^(=== (RUN|PAUSE|CONT|NAME)|\\s*--- PASS)") | not)'
+          status=$?
+          set -e
+          skipped="$(jq -r 'select(.Action == "skip" and .Test != null) | "- `\(.Package)`: `\(.Test)`"' "$json")"
+          if [ -n "$skipped" ]; then
+            printf '### Skipped tests\n\n%s\n' "$skipped" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
+
+  build:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ${{ inputs.working-directory }}/go.mod
+          cache-dependency-path: ${{ inputs.working-directory }}/go.sum
+
+      # The toolchain directive pins the exact Go release: fail rather than
+      # check with another one.
+      - name: Go version
+        run: |
+          want="$(sed -n 's/^toolchain //p' go.mod)"
+          got="$(go env GOVERSION)"
+          echo "Go: $got"
+          if [ -n "$want" ] && [ "$got" != "$want" ]; then
+            echo "::error::Go $got runs, go.mod pins $want"
+            exit 1
+          fi
+
+      - run: go build ./...
+
+  # SEC-008: not a required check. Its result changes when a vulnerability is
+  # published, without any change of code. Callers also run it daily on main.
+  vulnerabilities:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: ${{ inputs.working-directory }}/go.mod
+          cache-dependency-path: ${{ inputs.working-directory }}/go.sum
+
+      # The toolchain directive pins the exact Go release: fail rather than
+      # check with another one.
+      - name: Go version
+        run: |
+          want="$(sed -n 's/^toolchain //p' go.mod)"
+          got="$(go env GOVERSION)"
+          echo "Go: $got"
+          if [ -n "$want" ] && [ "$got" != "$want" ]; then
+            echo "::error::Go $got runs, go.mod pins $want"
+            exit 1
+          fi
+
+      - run: go run "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}" ./...
